@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Next.js
+web-admin/.next/
+web-admin/out/
+web-admin/next-env.d.ts
+
+# Expo / React Native
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+web-admin/.env
+web-admin/.env.local
+mobile/.env
+mobile/.env.local
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

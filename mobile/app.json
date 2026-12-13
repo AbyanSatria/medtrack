@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "MediTrack",
+    "slug": "meditrack-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "meditrack",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.meditrack.mobile"
+    },
+    "android": {
+      "package": "com.meditrack.mobile",
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#0284c7"
+        }
+      ]
+    ]
+  }
+}

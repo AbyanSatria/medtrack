@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions (Role-Based Access Control - MediTrack)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return hasUserProfile() && currentUserData().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isDoctor() {
+      return hasRole('doctor');
+    }
+
+    function isPatient() {
+      return hasRole('patient');
+    }
+
+    // =========================================================================
+    // 0. System Bootstrap Marker (Untuk inisialisasi akun Admin pertama kali)
+    // =========================================================================
+    match /system_meta/bootstrap {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        !exists(/databases/$(database)/documents/system_meta/bootstrap);
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 1. Users Collection: users/{uid}
+    // =========================================================================
+    match /users/{uid} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdmin() ||
+        isDoctor() ||
+        resource.data.role == 'doctor'
+      );
+
+      allow create: if isSignedIn() && (
+        // Admin dapat membuat akun dokter, pasien, maupun admin baru
+        isAdmin() ||
+        // Registrasi mandiri dari Mobile App hanya boleh sebagai 'patient'
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.role == 'patient'
+        ) ||
+        // Bootstrap akun Admin pertama kali pada database kosong (1x saja, atomik)
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.role == 'admin' &&
+          !exists(/databases/$(database)/documents/system_meta/bootstrap) &&
+          existsAfter(/databases/$(database)/documents/system_meta/bootstrap)
+        )
+      );
+
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.role == resource.data.role
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 2. Clinics Collection: clinics/{clinicId}
+    // =========================================================================
+    match /clinics/{clinicId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 3. Doctor Schedules Collection: doctor_schedules/{scheduleId}
+    // =========================================================================
+    match /doctor_schedules/{scheduleId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isDoctor() && resource.data.doctorId == request.auth.uid
+      );
+    }
+
+    // =========================================================================
+    // 4. Daily Queue Counters: queue_counters/{clinicId_YYYY-MM-DD}
+    //    Digunakan dengan runTransaction() saat menerbitkan nomor antrian
+    // =========================================================================
+    match /queue_counters/{counterId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isPatient() &&
+        request.resource.data.lastNumber is int &&
+        request.resource.data.lastNumber >= 1
+      );
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 5. Queues Collection: queues/{queueId}
+    // =========================================================================
+    match /queues/{queueId} {
+      allow read: if isAdmin() ||
+        (isPatient() && resource.data.patientId == request.auth.uid) ||
+        (isDoctor() && resource.data.doctorId == request.auth.uid);
+
+      allow create: if isAdmin() || (
+        isPatient() &&
+        request.resource.data.patientId == request.auth.uid &&
+        request.resource.data.status == 'waiting' &&
+        request.resource.data.paymentMethod in ['umum', 'bpjs_simulasi']
+      );
+
+      allow update: if isAdmin() ||
+        // Dokter menangani antrian miliknya (panggil, periksa, selesai)
+        (isDoctor() && resource.data.doctorId == request.auth.uid) ||
+        // Pasien hanya boleh membatalkan antriannya sendiri yang masih 'waiting'
+        (
+          isPatient() &&
+          resource.data.patientId == request.auth.uid &&
+          resource.data.status == 'waiting' &&
+          request.resource.data.status == 'cancelled' &&
+          request.resource.data.patientId == resource.data.patientId
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 6. Medical Records Collection: medical_records/{recordId}
+    // =========================================================================
+    match /medical_records/{recordId} {
+      allow read: if isAdmin() ||
+        isDoctor() ||
+        (isPatient() && resource.data.patientId == request.auth.uid);
+
+      allow create: if isAdmin() || (
+        isDoctor() && request.resource.data.doctorId == request.auth.uid
+      );
+
+      allow update: if isAdmin() || (
+        isDoctor() && resource.data.doctorId == request.auth.uid
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 7. Prescriptions Collection: prescriptions/{prescriptionId}
+    // =========================================================================
+    match /prescriptions/{prescriptionId} {
+      allow read: if isAdmin() ||
+        isDoctor() ||
+        (isPatient() && resource.data.patientId == request.auth.uid);
+
+      allow create: if isAdmin() || (
+        isDoctor() && request.resource.data.doctorId == request.auth.uid
+      );
+
+      allow update: if isAdmin() || (
+        isDoctor() && resource.data.doctorId == request.auth.uid
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 8. Medication Logs Collection: medication_logs/{logId}
+    // =========================================================================
+    match /medication_logs/{logId} {
+      allow read: if isAdmin() ||
+        isDoctor() ||
+        (isPatient() && resource.data.patientId == request.auth.uid);
+
+      allow create: if isAdmin() || isDoctor();
+
+      allow update: if isAdmin() ||
+        isDoctor() ||
+        // Pasien memperbarui status kepatuhan minum obat miliknya sendiri
+        (
+          isPatient() &&
+          resource.data.patientId == request.auth.uid &&
+          request.resource.data.patientId == resource.data.patientId &&
+          request.resource.data.prescriptionId == resource.data.prescriptionId &&
+          request.resource.data.itemId == resource.data.itemId &&
+          request.resource.data.status in ['pending', 'taken', 'missed']
+        );
+
+      allow delete: if isAdmin();
+    }
+  }
+}
