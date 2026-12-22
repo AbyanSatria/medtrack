@@ -1,6 +1,7 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { InsuranceType } from "@/types/meditrack";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export function BpjsSimulationBadge({
   method,
@@ -38,7 +39,7 @@ export function BpjsSimulationBadge({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   bpjsWrap: {
     alignItems: "flex-start",
     gap: 4,

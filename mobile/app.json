@@ -26,6 +26,17 @@
           "color": "#0284c7"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "610bdb91-19bd-4e01-a49d-4290b886c3cc"
+      }
+    },
+    "owner": "amyiee"
   }
 }

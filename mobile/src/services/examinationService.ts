@@ -58,12 +58,15 @@ export async function submitExaminationBatch(
   const queueRef = doc(db, "queues", queue.id);
 
   // 1. Dokumen medical_records
+  const resolvedDoctorId = queue.doctorId || "";
+  const resolvedDoctorName = queue.doctorName || "Dokter Pemeriksa";
+
   batch.set(medicalRecordRef, {
     queueId: queue.id,
     patientId: queue.patientId,
     patientName: queue.patientName,
-    doctorId: queue.doctorId,
-    doctorName: queue.doctorName,
+    doctorId: resolvedDoctorId,
+    doctorName: resolvedDoctorName,
     clinicId: queue.clinicId,
     clinicName: queue.clinicName,
     visitDate: queue.visitDate,
@@ -84,8 +87,8 @@ export async function submitExaminationBatch(
     queueId: queue.id,
     patientId: queue.patientId,
     patientName: queue.patientName,
-    doctorId: queue.doctorId,
-    doctorName: queue.doctorName,
+    doctorId: resolvedDoctorId,
+    doctorName: resolvedDoctorName,
     clinicId: queue.clinicId,
     clinicName: queue.clinicName,
     diagnosisSummary: cleanSummary,
@@ -104,8 +107,8 @@ export async function submitExaminationBatch(
           prescriptionId: prescriptionRef.id,
           itemId: item.itemId,
           patientId: queue.patientId,
-          doctorId: queue.doctorId,
-          doctorName: queue.doctorName,
+          doctorId: resolvedDoctorId,
+          doctorName: resolvedDoctorName,
           clinicName: queue.clinicName,
           medicineName: item.medicineName.trim(),
           dosage: item.dosage.trim(),

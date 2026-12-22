@@ -1,13 +1,8 @@
 import React, { useEffect } from "react";
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export default function IndexRoleGatekeeper() {
   const { firebaseUser, profile, loading, logout } = useAuth();
@@ -58,7 +53,7 @@ export default function IndexRoleGatekeeper() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   centered: {
     flex: 1,
     alignItems: "center",

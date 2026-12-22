@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -25,6 +24,7 @@ import {
 } from "@/types/meditrack";
 import { BpjsSimulationBadge } from "@/components/BpjsSimulationBadge";
 import { PrescriptionFormItem } from "@/components/PrescriptionFormItem";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 function createBlankPrescriptionItem(startDate: string): PrescriptionItem {
   return {
@@ -77,6 +77,9 @@ export default function DoctorExaminePatientScreen() {
           id: qSnap.id,
         };
         setQueue(qData);
+        if (qData.initialComplaint) {
+          setChiefComplaint(qData.initialComplaint);
+        }
 
         const pSnap = await getDoc(doc(db, "users", qData.patientId));
         if (pSnap.exists()) {
@@ -162,7 +165,8 @@ export default function DoctorExaminePatientScreen() {
         medicineName: it.medicineName.trim(),
         dosage: it.dosage.trim(),
         scheduleTimes: it.scheduleTimes.map((t) => t.trim()).sort(),
-        startDate: queue.visitDate || today,
+        // Mulai jadwal minum obat dari hari pemeriksaan (hari ini) agar langsung muncul di Beranda Pasien
+        startDate: today,
       }));
 
       const res = await submitExaminationBatch({
@@ -237,6 +241,17 @@ export default function DoctorExaminePatientScreen() {
               bpjsNumber={queue.bpjsNumber}
             />
           </View>
+
+          {queue.initialComplaint ? (
+            <View style={styles.initialComplaintBox}>
+              <Text style={styles.initialComplaintLabel}>
+                Keluhan Awal dari Pasien (Otomatis diisikan ke Anamnesis):
+              </Text>
+              <Text style={styles.initialComplaintText}>
+                {queue.initialComplaint}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Peringatan Riwayat Alergi Obat */}
@@ -363,7 +378,7 @@ export default function DoctorExaminePatientScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   centered: {
     flex: 1,
     alignItems: "center",
@@ -407,6 +422,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#475569",
     marginTop: 3,
+  },
+  initialComplaintBox: {
+    marginTop: 12,
+    backgroundColor: "#f0f9ff",
+    borderColor: "#bae6fd",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  initialComplaintLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#0369a1",
+  },
+  initialComplaintText: {
+    marginTop: 3,
+    fontSize: 13,
+    color: "#0f172a",
+    lineHeight: 19,
   },
   allergyAlertCard: {
     backgroundColor: "#fff1f2",

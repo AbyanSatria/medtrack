@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   QUEUE_STATUS_LABELS,
@@ -8,6 +8,7 @@ import {
 } from "@/types/meditrack";
 import { BpjsSimulationBadge } from "@/components/BpjsSimulationBadge";
 import { formatReadableDate } from "@/utils/date";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 const STATUS_COLORS: Record<
   QueueStatus,
@@ -24,12 +25,26 @@ export function QueueStatusCard({
   queue,
   onCancel,
   cancelling = false,
+  currentCalledQueue,
+  remainingAhead,
 }: {
   queue: QueueItem;
   onCancel?: (queueId: string) => void;
   cancelling?: boolean;
+  currentCalledQueue?: string | null;
+  remainingAhead?: number | null;
 }) {
   const palette = STATUS_COLORS[queue.status];
+  const isAlmostTurn =
+    queue.status === "waiting" &&
+    typeof remainingAhead === "number" &&
+    remainingAhead > 0 &&
+    remainingAhead <= 3;
+  const showLiveTracker =
+    queue.status === "waiting" &&
+    Boolean(currentCalledQueue) &&
+    typeof remainingAhead === "number" &&
+    remainingAhead > 0;
 
   return (
     <View style={styles.card}>
@@ -59,6 +74,24 @@ export function QueueStatusCard({
         </View>
       ) : null}
 
+      {isAlmostTurn ? (
+        <View style={styles.nearTurnAlert}>
+          <Ionicons name="notifications" size={16} color="#9a3412" />
+          <Text style={styles.nearTurnAlertText}>
+            Segera menuju Rumah Sakit! Panggilan saat ini:{" "}
+            {currentCalledQueue} (kurang {remainingAhead} pasien lagi).
+          </Text>
+        </View>
+      ) : showLiveTracker ? (
+        <View style={styles.liveTrackerPill}>
+          <Ionicons name="radio-outline" size={15} color="#0369a1" />
+          <Text style={styles.liveTrackerText}>
+            Sedang dipanggil di poli: {currentCalledQueue} • Sisa{" "}
+            {remainingAhead} pasien lagi
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.divider} />
 
       <View style={styles.infoGrid}>
@@ -71,7 +104,14 @@ export function QueueStatusCard({
         <View style={styles.infoRow}>
           <Ionicons name="medkit-outline" size={16} color="#0284c7" />
           <Text style={styles.infoKey}>Dokter Pemeriksa:</Text>
-          <Text style={styles.infoVal}>{queue.doctorName}</Text>
+          <Text
+            style={[
+              styles.infoVal,
+              !queue.doctorName && { color: "#b45309", fontStyle: "italic" },
+            ]}
+          >
+            {queue.doctorName || "Menunggu Penetapan Admin"}
+          </Text>
         </View>
 
         <View style={styles.infoRow}>
@@ -82,6 +122,13 @@ export function QueueStatusCard({
           </Text>
         </View>
       </View>
+
+      {queue.initialComplaint ? (
+        <View style={styles.complaintBox}>
+          <Text style={styles.complaintLabel}>Keluhan / Gejala Awal:</Text>
+          <Text style={styles.complaintText}>{queue.initialComplaint}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.footerRow}>
         <BpjsSimulationBadge
@@ -105,7 +152,7 @@ export function QueueStatusCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 16,
@@ -160,6 +207,42 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+  nearTurnAlert: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#ffedd5",
+    borderColor: "#fdba74",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  nearTurnAlertText: {
+    flex: 1,
+    color: "#9a3412",
+    fontSize: 12,
+    fontWeight: "800",
+    lineHeight: 17,
+  },
+  liveTrackerPill: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "#f0f9ff",
+    borderColor: "#bae6fd",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  liveTrackerText: {
+    flex: 1,
+    color: "#0369a1",
+    fontSize: 12,
+    fontWeight: "700",
+  },
   divider: {
     height: 1,
     backgroundColor: "#f1f5f9",
@@ -188,6 +271,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-end",
+  },
+  complaintBox: {
+    marginTop: 10,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 10,
+    padding: 10,
+  },
+  complaintLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  complaintText: {
+    marginTop: 3,
+    fontSize: 12,
+    color: "#1e293b",
+    lineHeight: 18,
   },
   cancelBtn: {
     paddingHorizontal: 12,

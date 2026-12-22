@@ -32,6 +32,19 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased select-none cursor-default;
+  }
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+    cursor: text;
+  }
+  button,
+  a,
+  select,
+  input[type="date"],
+  input[type="time"] {
+    cursor: pointer;
   }
 }

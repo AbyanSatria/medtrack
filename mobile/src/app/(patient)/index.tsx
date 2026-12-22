@@ -1,12 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   collection,
@@ -24,11 +17,18 @@ import {
   scheduleDemoNotificationIn5Seconds,
   syncPendingMedicationNotifications,
 } from "@/services/notificationService";
-import { formatLocalDate, formatReadableDate } from "@/utils/date";
+import {
+  extractQueueSequence,
+  formatLocalDate,
+  formatReadableDate,
+  toMillis,
+} from "@/utils/date";
+import { useQueueProximityAlerts } from "@/hooks/useQueueProximityAlerts";
 import type { MedicationLog, QueueItem } from "@/types/meditrack";
 import { QueueStatusCard } from "@/components/QueueStatusCard";
 import { MedicationItemCard } from "@/components/MedicationItemCard";
 import { BpjsSimulationBadge } from "@/components/BpjsSimulationBadge";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export default function PatientDashboardScreen() {
   const { profile } = useAuth();
@@ -40,6 +40,7 @@ export default function PatientDashboardScreen() {
   const [updatingLogId, setUpdatingLogId] = useState<string | null>(null);
   const [scheduledNotifCount, setScheduledNotifCount] = useState<number>(0);
   const lastNotifSignature = useRef<string>("");
+  const { countersByClinic } = useQueueProximityAlerts(todayQueues);
 
   useEffect(() => {
     if (!profile?.uid) return;
@@ -49,26 +50,46 @@ export default function PatientDashboardScreen() {
       collection(db, "queues"),
       where("patientId", "==", profile.uid)
     );
-    const unsubQueues = onSnapshot(qQueues, (snap) => {
-      const list = snap.docs
-        .map((d) => ({ ...(d.data() as Omit<QueueItem, "id">), id: d.id }))
-        .filter((q) => q.visitDate === today && q.status !== "cancelled")
-        .sort((a, b) => a.queueNumber.localeCompare(b.queueNumber));
-      setTodayQueues(list);
-    });
+    const unsubQueues = onSnapshot(
+      qQueues,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ ...(d.data() as Omit<QueueItem, "id">), id: d.id }))
+          .filter((q) => q.visitDate === today && q.status !== "cancelled")
+          .sort((a, b) => {
+            const timeDiff = toMillis(b.createdAt) - toMillis(a.createdAt);
+            if (timeDiff !== 0) return timeDiff;
+            return b.queueNumber.localeCompare(a.queueNumber);
+          });
+        setTodayQueues(list);
+      },
+      (err) => {
+        if (err.code !== "permission-denied") {
+          console.warn("queues listener error:", err.message);
+        }
+      }
+    );
 
     // 2. Real-time medication_logs pasien (urutkan berdasarkan scheduledTime di sisi klien)
     const qLogs = query(
       collection(db, "medication_logs"),
       where("patientId", "==", profile.uid)
     );
-    const unsubLogs = onSnapshot(qLogs, (snap) => {
-      const list = snap.docs.map((d) => ({
-        ...(d.data() as Omit<MedicationLog, "id">),
-        id: d.id,
-      }));
-      setAllMedLogs(list);
-    });
+    const unsubLogs = onSnapshot(
+      qLogs,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          ...(d.data() as Omit<MedicationLog, "id">),
+          id: d.id,
+        }));
+        setAllMedLogs(list);
+      },
+      (err) => {
+        if (err.code !== "permission-denied") {
+          console.warn("medication_logs listener error:", err.message);
+        }
+      }
+    );
 
     return () => {
       unsubQueues();
@@ -81,6 +102,18 @@ export default function PatientDashboardScreen() {
     return allMedLogs
       .filter((log) => log.scheduledDate === today)
       .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
+  }, [allMedLogs, today]);
+
+  // Jika jadwal mulai besok / tanggal mendatang, tetap tampilkan agar pasien tahu resepnya sudah masuk
+  const upcomingMedLogs = useMemo(() => {
+    return allMedLogs
+      .filter((log) => log.scheduledDate > today && log.status === "pending")
+      .sort((a, b) => {
+        const dCmp = a.scheduledDate.localeCompare(b.scheduledDate);
+        if (dCmp !== 0) return dCmp;
+        return a.scheduledTime.localeCompare(b.scheduledTime);
+      })
+      .slice(0, 6);
   }, [allMedLogs, today]);
 
   // Sinkronisasi otomatis penjadwalan notifikasi lokal untuk item berstatus pending
@@ -162,10 +195,17 @@ export default function PatientDashboardScreen() {
         <View style={styles.quickButtonsRow}>
           <TouchableOpacity
             style={styles.quickPrimary}
-            onPress={() => router.push("/(patient)/queue")}
+            onPress={() => router.push("/(patient)/take-queue")}
           >
             <Ionicons name="add-circle-outline" size={17} color="#ffffff" />
-            <Text style={styles.quickPrimaryText}>Ambil Antrian</Text>
+            <Text
+              style={styles.quickPrimaryText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              Ambil Antrian
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -173,8 +213,13 @@ export default function PatientDashboardScreen() {
             onPress={handleTestReminder5Sec}
           >
             <Ionicons name="notifications-outline" size={17} color="#0369a1" />
-            <Text style={styles.quickSecondaryText}>
-              Tes Pengingat (5 dtk)
+            <Text
+              style={styles.quickSecondaryText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+            >
+              Tes Pengingat (5d)
             </Text>
           </TouchableOpacity>
         </View>
@@ -201,9 +246,22 @@ export default function PatientDashboardScreen() {
           </View>
         ) : (
           <View style={{ gap: 12 }}>
-            {todayQueues.map((q) => (
-              <QueueStatusCard key={q.id} queue={q} />
-            ))}
+            {todayQueues.map((q) => {
+              const counter = countersByClinic[q.clinicId];
+              const calledNum = Number(counter?.currentCalledNumber || 0);
+              const remaining =
+                calledNum > 0
+                  ? extractQueueSequence(q.queueNumber) - calledNum
+                  : null;
+              return (
+                <QueueStatusCard
+                  key={q.id}
+                  queue={q}
+                  currentCalledQueue={counter?.currentCalledQueue || null}
+                  remainingAhead={remaining}
+                />
+              );
+            })}
           </View>
         )}
       </View>
@@ -220,7 +278,7 @@ export default function PatientDashboardScreen() {
         {/* Adherence Progress Card */}
         <View style={styles.adherenceCard}>
           <View style={styles.adherenceRow}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.adherenceLabel}>
                 Kepatuhan Minum Obat Harian
               </Text>
@@ -229,7 +287,12 @@ export default function PatientDashboardScreen() {
                 hari ini selesai diminum
               </Text>
             </View>
-            <Text style={styles.adherencePercent}>
+            <Text
+              style={styles.adherencePercent}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {adherenceStats.percentage}%
             </Text>
           </View>
@@ -249,16 +312,36 @@ export default function PatientDashboardScreen() {
         </View>
 
         {todayMedLogs.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="medkit-outline" size={26} color="#94a3b8" />
-            <Text style={styles.emptyTitle}>
-              Belum ada jadwal minum obat hari ini
-            </Text>
-            <Text style={styles.emptySub}>
-              Jadwal obat akan muncul otomatis setelah dokter menyelesaikan
-              pemeriksaan dan menerbitkan resep.
-            </Text>
-          </View>
+          upcomingMedLogs.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <View style={styles.upcomingBanner}>
+                <Ionicons name="calendar-outline" size={16} color="#0369a1" />
+                <Text style={styles.upcomingBannerText}>
+                  Resep obat Anda dimulai pada{" "}
+                  {formatReadableDate(upcomingMedLogs[0].scheduledDate)}.
+                </Text>
+              </View>
+              {upcomingMedLogs.map((log) => (
+                <MedicationItemCard
+                  key={log.id}
+                  log={log}
+                  onMarkTaken={handleMarkTaken}
+                  updating={updatingLogId === log.id}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.emptyCard}>
+              <Ionicons name="medkit-outline" size={26} color="#94a3b8" />
+              <Text style={styles.emptyTitle}>
+                Belum ada jadwal minum obat hari ini
+              </Text>
+              <Text style={styles.emptySub}>
+                Jadwal obat akan muncul otomatis setelah dokter menyelesaikan
+                pemeriksaan dan menerbitkan resep.
+              </Text>
+            </View>
+          )
         ) : (
           todayMedLogs.map((log) => (
             <MedicationItemCard
@@ -274,7 +357,7 @@ export default function PatientDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   screen: {
     flex: 1,
     backgroundColor: "#f8fafc",
@@ -314,32 +397,38 @@ const styles = StyleSheet.create({
   },
   quickPrimary: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: "#0284c7",
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 10,
   },
   quickPrimaryText: {
+    flexShrink: 1,
     color: "#ffffff",
     fontSize: 13,
     fontWeight: "700",
   },
   quickSecondary: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: "#e0f2fe",
     borderWidth: 1,
     borderColor: "#7dd3fc",
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 10,
   },
   quickSecondaryText: {
+    flexShrink: 1,
     color: "#0369a1",
     fontSize: 12,
     fontWeight: "700",
@@ -387,9 +476,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   adherencePercent: {
-    fontSize: 24,
+    flexShrink: 0,
+    fontSize: 22,
     fontWeight: "800",
     color: "#0284c7",
+    textAlign: "right",
   },
   progressTrack: {
     height: 9,
@@ -407,6 +498,22 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 11,
     color: "#64748b",
+  },
+  upcomingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#e0f2fe",
+    borderColor: "#7dd3fc",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  upcomingBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0369a1",
   },
   emptyCard: {
     backgroundColor: "#ffffff",

@@ -110,7 +110,7 @@ service cloud.firestore {
     // =========================================================================
     match /queue_counters/{counterId} {
       allow read: if isSignedIn();
-      allow create, update: if isAdmin() || (
+      allow create, update: if isAdmin() || isDoctor() || (
         isPatient() &&
         request.resource.data.lastNumber is int &&
         request.resource.data.lastNumber >= 1

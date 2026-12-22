@@ -12,18 +12,18 @@ export interface TakeQueueParams {
   visitDate: string; // "YYYY-MM-DD"
   patientId: string;
   patientName: string;
-  doctorId: string;
-  doctorName: string;
   clinicId: string;
   clinicName: string;
   clinicCode: string; // misal "UM"
+  initialComplaint: string;
   paymentMethod: InsuranceType;
   bpjsNumber: string | null;
 }
 
 /**
  * Menerbitkan nomor antrian berurutan harian secara atomik menggunakan Firestore runTransaction()
- * pada dokumen queue_counters/{clinicId}_{YYYY-MM-DD} (100% Spark Plan tanpa Cloud Functions).
+ * pada dokumen queue_counters/{clinicId}_{YYYY-MM-DD}.
+ * Dokter tidak dipilih oleh pasien — akan ditetapkan oleh Admin berdasarkan ketersediaan jadwal.
  */
 export async function takeOnlineQueueTransaction(
   params: TakeQueueParams
@@ -52,10 +52,11 @@ export async function takeOnlineQueueTransaction(
       visitDate: params.visitDate,
       patientId: params.patientId,
       patientName: params.patientName,
-      doctorId: params.doctorId,
-      doctorName: params.doctorName,
+      doctorId: null,
+      doctorName: null,
       clinicId: params.clinicId,
       clinicName: params.clinicName,
+      initialComplaint: params.initialComplaint.trim(),
       paymentMethod: params.paymentMethod,
       bpjsNumber: cleanBpjs,
       bpjsSimulationStatus: isBpjs ? "valid" : "none",

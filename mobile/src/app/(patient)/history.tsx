@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
 import { db } from "@/services/firebase";
 import { useAuth } from "@/context/AuthContext";
-import { formatReadableDate } from "@/utils/date";
+import { formatReadableDate, toMillis } from "@/utils/date";
 import {
   MEAL_INSTRUCTION_LABELS,
   type MedicalRecord,
   type Prescription,
 } from "@/types/meditrack";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export default function PatientMedicalHistoryScreen() {
   const { profile } = useAuth();
@@ -23,27 +24,48 @@ export default function PatientMedicalHistoryScreen() {
       collection(db, "medical_records"),
       where("patientId", "==", profile.uid)
     );
-    const unsubRecords = onSnapshot(qRecords, (snap) => {
-      const list = snap.docs
-        .map((d) => ({
-          ...(d.data() as Omit<MedicalRecord, "id">),
-          id: d.id,
-        }))
-        .sort((a, b) => b.visitDate.localeCompare(a.visitDate));
-      setRecords(list);
-    });
+    const unsubRecords = onSnapshot(
+      qRecords,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({
+            ...(d.data() as Omit<MedicalRecord, "id">),
+            id: d.id,
+          }))
+          // Rekam medis & resep terbaru selalu di paling atas
+          .sort((a, b) => {
+            const timeDiff = toMillis(b.createdAt) - toMillis(a.createdAt);
+            if (timeDiff !== 0) return timeDiff;
+            return b.visitDate.localeCompare(a.visitDate);
+          });
+        setRecords(list);
+      },
+      (err) => {
+        if (err.code !== "permission-denied") {
+          console.warn("medical_records listener error:", err.message);
+        }
+      }
+    );
 
     const qPrescriptions = query(
       collection(db, "prescriptions"),
       where("patientId", "==", profile.uid)
     );
-    const unsubRx = onSnapshot(qPrescriptions, (snap) => {
-      const list = snap.docs.map((d) => ({
-        ...(d.data() as Omit<Prescription, "id">),
-        id: d.id,
-      }));
-      setPrescriptions(list);
-    });
+    const unsubRx = onSnapshot(
+      qPrescriptions,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          ...(d.data() as Omit<Prescription, "id">),
+          id: d.id,
+        }));
+        setPrescriptions(list);
+      },
+      (err) => {
+        if (err.code !== "permission-denied") {
+          console.warn("prescriptions listener error:", err.message);
+        }
+      }
+    );
 
     return () => {
       unsubRecords();
@@ -154,7 +176,7 @@ export default function PatientMedicalHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   screen: {
     flex: 1,
     backgroundColor: "#f8fafc",

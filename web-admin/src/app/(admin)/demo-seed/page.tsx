@@ -187,10 +187,10 @@ export default function DemoSeedPage() {
                           </span>
                         ) : null}
                       </td>
-                      <td className="py-2.5 pr-4 font-mono text-xs text-slate-800">
+                      <td className="select-text cursor-text py-2.5 pr-4 font-mono text-xs text-slate-800">
                         {acc.email}
                       </td>
-                      <td className="py-2.5 font-mono text-xs font-semibold text-emerald-700">
+                      <td className="select-text cursor-text py-2.5 font-mono text-xs font-semibold text-emerald-700">
                         {DEMO_DEFAULT_PASSWORD}
                       </td>
                     </tr>

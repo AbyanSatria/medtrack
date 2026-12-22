@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -17,6 +16,8 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "@/services/firebase";
 import { isValidBpjsNumber } from "@/utils/date";
 import { BpjsSimulationBadge } from "@/components/BpjsSimulationBadge";
+import { DatePickerField } from "@/components/DatePickerField";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export default function RegisterPatientScreen() {
   const router = useRouter();
@@ -162,12 +163,12 @@ export default function RegisterPatientScreen() {
             </View>
           </View>
 
-          <Text style={styles.label}>Tanggal Lahir (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="1998-05-15"
+          <Text style={styles.label}>Tanggal Lahir *</Text>
+          <DatePickerField
             value={dateOfBirth}
-            onChangeText={setDateOfBirth}
+            onChange={setDateOfBirth}
+            maximumDate={new Date()}
+            placeholder="Pilih tanggal lahir"
           />
 
           <Text style={styles.label}>
@@ -252,7 +253,7 @@ export default function RegisterPatientScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   container: {
     padding: 18,
     paddingVertical: 36,

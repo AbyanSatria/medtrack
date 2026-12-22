@@ -306,12 +306,18 @@ export default function AdminUsersPage() {
                           {u.fullName}
                         </div>
                         <div className="text-xs text-slate-400">
-                          NIK: {u.nik || "-"}
+                          NIK:{" "}
+                          <span className="select-text cursor-text">
+                            {u.nik || "-"}
+                          </span>
+                          {u.dateOfBirth ? ` • Lahir: ${u.dateOfBirth}` : ""}
                         </div>
                       </td>
                       <td className="py-3.5 pr-4">
-                        <div className="text-slate-800">{u.email}</div>
-                        <div className="text-xs text-slate-500">
+                        <div className="select-text cursor-text text-slate-800">
+                          {u.email}
+                        </div>
+                        <div className="select-text cursor-text text-xs text-slate-500">
                           {u.phone || "-"}
                         </div>
                       </td>
@@ -459,6 +465,17 @@ export default function AdminUsersPage() {
                   onChange={(e) => setPhone(e.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label>Tanggal Lahir</Label>
+              <Input
+                type="date"
+                value={dateOfBirth}
+                max={new Date().toISOString().split("T")[0]}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                required
+              />
             </div>
 
             {role === "doctor" ? (

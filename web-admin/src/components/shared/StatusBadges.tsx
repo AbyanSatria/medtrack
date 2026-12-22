@@ -22,7 +22,7 @@ export function PaymentMethodBadge({
           Simulasi BPJS
         </Badge>
         {bpjsNumber ? (
-          <span className="font-mono text-[11px] text-slate-500">
+          <span className="select-text cursor-text font-mono text-[11px] text-slate-500">
             No: {bpjsNumber}
           </span>
         ) : null}

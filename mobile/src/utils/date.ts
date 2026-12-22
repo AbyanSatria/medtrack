@@ -68,3 +68,31 @@ export function parseLocalDateTime(dateStr: string, timeStr: string): Date | nul
   if (!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return null;
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
+
+export function parseDateString(dateStr: string): Date {
+  const [y, m, d] = (dateStr || "").split("-").map(Number);
+  if (!y || !m || !d) return new Date();
+  return new Date(y, m - 1, d);
+}
+
+export function toMillis(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === "object" && value !== null && "toMillis" in value) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+/**
+ * Mengekstrak nomor urut numerik dari kode antrian, misal "UM-090" -> 90.
+ */
+export function extractQueueSequence(queueNumber?: string | null): number {
+  if (!queueNumber) return 0;
+  const parts = queueNumber.split("-");
+  const parsed = parseInt(parts[parts.length - 1] || "0", 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}

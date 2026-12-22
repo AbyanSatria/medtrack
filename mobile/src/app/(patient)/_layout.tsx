@@ -1,7 +1,9 @@
 import React, { useEffect } from "react";
+import { TouchableOpacity } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
+import { rf, rs } from "@/utils/responsive";
 
 export default function PatientTabsLayout() {
   const { firebaseUser, profile, loading } = useAuth();
@@ -22,18 +24,18 @@ export default function PatientTabsLayout() {
     <Tabs
       screenOptions={{
         headerStyle: { backgroundColor: "#ffffff" },
-        headerTitleStyle: { fontWeight: "800", color: "#0f172a" },
+        headerTitleStyle: { fontWeight: "800", color: "#0f172a", fontSize: rf(17) },
         tabBarActiveTintColor: "#0284c7",
         tabBarInactiveTintColor: "#64748b",
         tabBarStyle: {
           backgroundColor: "#ffffff",
           borderTopColor: "#e2e8f0",
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: rs(64),
+          paddingBottom: rs(8),
+          paddingTop: rs(6),
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: rf(11),
           fontWeight: "700",
         },
       }}
@@ -52,7 +54,7 @@ export default function PatientTabsLayout() {
         name="queue"
         options={{
           title: "Antrian",
-          headerTitle: "Ambil Antrian Online",
+          headerTitle: "Daftar & Status Antrian",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="ticket-outline" size={size} color={String(color)} />
           ),
@@ -76,9 +78,25 @@ export default function PatientTabsLayout() {
         name="profile"
         options={{
           title: "Profil",
-          headerTitle: "Profil & Pengingat Obat",
+          headerTitle: "Profil Pasien",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={String(color)} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="take-queue"
+        options={{
+          href: null,
+          headerTitle: "Daftar Antrian Baru",
+          tabBarStyle: { display: "none" },
+          headerLeft: () => (
+            <TouchableOpacity
+              onPress={() => router.replace("/(patient)")}
+              style={{ marginLeft: 14, padding: 4 }}
+            >
+              <Ionicons name="arrow-back" size={24} color="#0284c7" />
+            </TouchableOpacity>
           ),
         }}
       />

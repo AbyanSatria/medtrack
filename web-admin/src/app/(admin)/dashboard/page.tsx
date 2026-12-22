@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { db } from "@/lib/firebase";
-import { formatLocalDate, formatReadableDate } from "@/lib/date";
+import { formatLocalDate, formatReadableDate, toMillis } from "@/lib/date";
 import type { Clinic, QueueItem, UserProfile } from "@/types/meditrack";
 import {
   Card,
@@ -47,7 +47,12 @@ export default function AdminDashboardPage() {
     const unsubQueues = onSnapshot(qQueues, (snap) => {
       const items = snap.docs
         .map((d) => ({ ...(d.data() as QueueItem), id: d.id }))
-        .sort((a, b) => a.queueNumber.localeCompare(b.queueNumber));
+        // Antrian terbaru diletakkan paling atas
+        .sort((a, b) => {
+          const timeDiff = toMillis(b.createdAt) - toMillis(a.createdAt);
+          if (timeDiff !== 0) return timeDiff;
+          return b.queueNumber.localeCompare(a.queueNumber);
+        });
       setQueues(items);
       setLoading(false);
     });
@@ -346,7 +351,9 @@ export default function AdminDashboardPage() {
                   {queues.slice(0, 10).map((q) => (
                     <tr key={q.id} className="hover:bg-slate-50/80">
                       <td className="py-3 pr-4 font-mono font-bold text-sky-700">
-                        {q.queueNumber}
+                        <span className="select-text cursor-text">
+                          {q.queueNumber}
+                        </span>
                       </td>
                       <td className="py-3 pr-4 font-medium text-slate-900">
                         {q.patientName}
@@ -355,7 +362,13 @@ export default function AdminDashboardPage() {
                         {q.clinicName}
                       </td>
                       <td className="py-3 pr-4 font-medium text-slate-800">
-                        {q.doctorName}
+                        {q.doctorName ? (
+                          q.doctorName
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-700">
+                            Menunggu Penetapan Admin
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         <PaymentMethodBadge

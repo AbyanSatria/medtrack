@@ -235,13 +235,13 @@ export async function generateMediTrackDemoData(
   const pasienAgus = createdPatients[1];
 
   // Counter antrian harian
-  batch.set(doc(db, "queue_counters", `clinic_umum_${today}`), { lastNumber: 2 });
+  batch.set(doc(db, "queue_counters", `clinic_umum_${today}`), { lastNumber: 3 });
   batch.set(doc(db, "queue_counters", `clinic_gigi_${today}`), { lastNumber: 1 });
   batch.set(doc(db, "queue_counters", `clinic_penyakit_dalam_${today}`), {
     lastNumber: 1,
   });
 
-  // 4 Contoh Antrian Hari Ini
+  // 5 Contoh Antrian Hari Ini (termasuk 1 antrian menunggu penetapan dokter oleh Admin)
   const demoQueues = [
     {
       id: `demo_q_um_1_${today}`,
@@ -249,10 +249,12 @@ export async function generateMediTrackDemoData(
       visitDate: today,
       patientId: pasienRina.uid,
       patientName: pasienRina.fullName,
-      doctorId: drAndi.uid,
-      doctorName: drAndi.fullName,
+      doctorId: drAndi.uid as string | null,
+      doctorName: drAndi.fullName as string | null,
       clinicId: "clinic_umum",
       clinicName: "Poli Umum",
+      initialComplaint:
+        "Demam sejak 2 hari, nyeri tenggorokan saat menelan, dan hidung tersumbat",
       paymentMethod: "bpjs_simulasi" as const,
       bpjsNumber: pasienRina.bpjsNumber,
       bpjsSimulationStatus: "valid" as const,
@@ -264,13 +266,32 @@ export async function generateMediTrackDemoData(
       visitDate: today,
       patientId: pasienAgus.uid,
       patientName: pasienAgus.fullName,
-      doctorId: drAndi.uid,
-      doctorName: drAndi.fullName,
+      doctorId: drAndi.uid as string | null,
+      doctorName: drAndi.fullName as string | null,
       clinicId: "clinic_umum",
       clinicName: "Poli Umum",
+      initialComplaint:
+        "Pusing berputar sejak kemarin malam disertai mual ringan",
       paymentMethod: "umum" as const,
       bpjsNumber: null,
       bpjsSimulationStatus: "none" as const,
+      status: "waiting" as const,
+    },
+    {
+      id: `demo_q_um_3_${today}`,
+      queueNumber: "UM-003",
+      visitDate: today,
+      patientId: pasienRina.uid,
+      patientName: pasienRina.fullName,
+      doctorId: null,
+      doctorName: null,
+      clinicId: "clinic_umum",
+      clinicName: "Poli Umum",
+      initialComplaint:
+        "Demam sejak 2 hari, nyeri tenggorokan saat menelan, dan hidung tersumbat",
+      paymentMethod: "bpjs_simulasi" as const,
+      bpjsNumber: pasienRina.bpjsNumber,
+      bpjsSimulationStatus: "valid" as const,
       status: "waiting" as const,
     },
     {

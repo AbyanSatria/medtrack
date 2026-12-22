@@ -1,11 +1,12 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   MEAL_INSTRUCTION_LABELS,
   type MealInstruction,
   type MedicationLog,
 } from "@/types/meditrack";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 const MEAL_BADGE_COLORS: Record<
   MealInstruction,
@@ -93,7 +94,7 @@ export function MedicationItemCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 14,

@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -15,6 +14,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { Ionicons } from "@expo/vector-icons";
 import { auth, isFirebaseConfigured } from "@/services/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -182,7 +182,7 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   container: {
     flexGrow: 1,
     justifyContent: "center",

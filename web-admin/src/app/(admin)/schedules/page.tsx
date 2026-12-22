@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -10,9 +9,10 @@ import {
   query,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { toast } from "sonner";
-import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, CheckSquare, Pencil, Plus, Square, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import {
   DAYS_OF_WEEK,
@@ -35,6 +35,8 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
+const WEEKDAYS: DayOfWeek[] = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
+
 export default function AdminSchedulesPage() {
   const [schedules, setSchedules] = useState<DoctorSchedule[]>([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -48,6 +50,7 @@ export default function AdminSchedulesPage() {
   const [doctorId, setDoctorId] = useState("");
   const [clinicId, setClinicId] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>("Senin");
+  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(["Senin"]);
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("15:00");
   const [isActive, setIsActive] = useState(true);
@@ -65,6 +68,8 @@ export default function AdminSchedulesPage() {
           .sort((a, b) => {
             const c = a.clinicName.localeCompare(b.clinicName);
             if (c !== 0) return c;
+            const dName = a.doctorName.localeCompare(b.doctorName);
+            if (dName !== 0) return dName;
             return (
               DAYS_OF_WEEK.indexOf(a.dayOfWeek) -
               DAYS_OF_WEEK.indexOf(b.dayOfWeek)
@@ -114,7 +119,7 @@ export default function AdminSchedulesPage() {
     const firstDoctor = doctors[0];
     setDoctorId(firstDoctor?.uid || "");
     setClinicId(firstDoctor?.clinicId || clinics[0]?.id || "");
-    setDayOfWeek("Senin");
+    setSelectedDays([...WEEKDAYS]);
     setStartTime("08:00");
     setEndTime("15:00");
     setIsActive(true);
@@ -126,6 +131,7 @@ export default function AdminSchedulesPage() {
     setDoctorId(item.doctorId);
     setClinicId(item.clinicId);
     setDayOfWeek(item.dayOfWeek);
+    setSelectedDays([item.dayOfWeek]);
     setStartTime(item.startTime);
     setEndTime(item.endTime);
     setIsActive(item.isActive);
@@ -140,6 +146,12 @@ export default function AdminSchedulesPage() {
     }
   };
 
+  const toggleDay = (day: DayOfWeek) => {
+    setSelectedDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+    );
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const docObj = doctors.find((d) => d.uid === doctorId);
@@ -149,26 +161,49 @@ export default function AdminSchedulesPage() {
       return;
     }
 
+    if (!editingItem && selectedDays.length === 0) {
+      toast.error("Pilih minimal 1 hari praktik pada checklist.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const payload = {
-        doctorId: docObj.uid,
-        doctorName: docObj.fullName,
-        clinicId: clinicObj.id,
-        clinicName: clinicObj.name,
-        dayOfWeek,
-        startTime,
-        endTime,
-        isActive,
-      };
-
       if (editingItem) {
-        await updateDoc(doc(db, "doctor_schedules", editingItem.id), payload);
+        await updateDoc(doc(db, "doctor_schedules", editingItem.id), {
+          doctorId: docObj.uid,
+          doctorName: docObj.fullName,
+          clinicId: clinicObj.id,
+          clinicName: clinicObj.name,
+          dayOfWeek,
+          startTime,
+          endTime,
+          isActive,
+        });
         toast.success("Jadwal dokter berhasil diperbarui.");
       } else {
-        await addDoc(collection(db, "doctor_schedules"), payload);
+        // Simpan seluruh hari yang dicentang secara atomik dalam 1 writeBatch
+        const batch = writeBatch(db);
+        const orderedDays = DAYS_OF_WEEK.filter((d) =>
+          selectedDays.includes(d)
+        );
+        for (const day of orderedDays) {
+          const ref = doc(collection(db, "doctor_schedules"));
+          batch.set(ref, {
+            doctorId: docObj.uid,
+            doctorName: docObj.fullName,
+            clinicId: clinicObj.id,
+            clinicName: clinicObj.name,
+            dayOfWeek: day,
+            startTime,
+            endTime,
+            isActive,
+          });
+        }
+        await batch.commit();
         toast.success(
-          `Jadwal ${docObj.fullName} (${clinicObj.name} - ${dayOfWeek}) ditambahkan.`
+          `${orderedDays.length} jadwal praktik ${docObj.fullName} (${orderedDays.join(
+            ", "
+          )}) berhasil disimpan.`
         );
       }
       setDialogOpen(false);
@@ -215,8 +250,8 @@ export default function AdminSchedulesPage() {
             Manajemen Jadwal Praktik Dokter
           </h1>
           <p className="text-sm text-slate-500">
-            Atur jadwal harian dokter per poliklinik untuk pendaftaran antrian
-            online pasien.
+            Atur ketersediaan jadwal harian dokter per poliklinik (dapat
+            memilih beberapa hari sekaligus melalui checklist).
           </p>
         </div>
         <Button onClick={openCreate}>
@@ -269,7 +304,8 @@ export default function AdminSchedulesPage() {
             Daftar Jadwal Dokter ({filteredSchedules.length})
           </CardTitle>
           <CardDescription>
-            Menampilkan pasangan Dokter, Poliklinik, Hari, dan Jam Praktik.
+            Jadwal aktif di sini menjadi dasar ketersediaan dokter saat Admin
+            menugaskan dokter pada antrian pasien.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -348,7 +384,11 @@ export default function AdminSchedulesPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
           title={editingItem ? "Edit Jadwal Dokter" : "Tambah Jadwal Dokter"}
-          description="Pilih dokter dan poliklinik beserta jam layanan."
+          description={
+            editingItem
+              ? "Perbarui jadwal praktik dokter untuk hari terpilih."
+              : "Centang satu atau beberapa hari praktik sekaligus untuk dokter ini."
+          }
         >
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-1.5">
@@ -362,8 +402,7 @@ export default function AdminSchedulesPage() {
                 <option value="">-- Pilih Dokter --</option>
                 {doctors.map((d) => (
                   <option key={d.uid} value={d.uid}>
-                    {d.fullName}{" "}
-                    {d.clinicName ? `(${d.clinicName})` : ""}
+                    {d.fullName} {d.clinicName ? `(${d.clinicName})` : ""}
                   </option>
                 ))}
               </select>
@@ -386,20 +425,84 @@ export default function AdminSchedulesPage() {
               </select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Hari Praktik</Label>
-              <select
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(e.target.value as DayOfWeek)}
-                className="flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm shadow-sm"
-              >
-                {DAYS_OF_WEEK.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {editingItem ? (
+              <div className="space-y-1.5">
+                <Label>Hari Praktik</Label>
+                <select
+                  value={dayOfWeek}
+                  onChange={(e) => setDayOfWeek(e.target.value as DayOfWeek)}
+                  className="flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm shadow-sm"
+                >
+                  {DAYS_OF_WEEK.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>
+                    Pilih Hari Praktik ({selectedDays.length} hari dipilih)
+                  </Label>
+                  <div className="flex gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => setSelectedDays([...WEEKDAYS])}
+                    >
+                      Senin–Jumat
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => setSelectedDays([...DAYS_OF_WEEK])}
+                    >
+                      Semua Hari
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-slate-500"
+                      onClick={() => setSelectedDays([])}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {DAYS_OF_WEEK.map((day) => {
+                    const checked = selectedDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleDay(day)}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors ${
+                          checked
+                            ? "border-sky-500 bg-sky-50 text-sky-800"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {checked ? (
+                          <CheckSquare className="h-4 w-4 shrink-0 text-sky-600" />
+                        ) : (
+                          <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                        )}
+                        <span>{day}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -438,7 +541,11 @@ export default function AdminSchedulesPage() {
                 Batal
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Menyimpan..." : "Simpan Jadwal"}
+                {saving
+                  ? "Menyimpan..."
+                  : editingItem
+                  ? "Simpan Perubahan"
+                  : `Simpan ${selectedDays.length} Jadwal`}
               </Button>
             </div>
           </form>

@@ -70,6 +70,10 @@ export interface DoctorSchedule {
 // 4. queue_counters/{clinicId_YYYY-MM-DD}
 export interface QueueCounter {
   lastNumber: number;
+  currentCalledNumber?: number | null;
+  currentCalledQueue?: string | null;
+  currentDoctorName?: string | null;
+  updatedAt?: FirestoreTime;
 }
 
 // 5. queues/{queueId}
@@ -79,10 +83,11 @@ export interface QueueItem {
   visitDate: string;   // "YYYY-MM-DD"
   patientId: string;
   patientName: string;
-  doctorId: string;
-  doctorName: string;
+  doctorId: string | null;   // ditetapkan oleh Admin berdasarkan ketersediaan jadwal
+  doctorName: string | null; // ditetapkan oleh Admin berdasarkan ketersediaan jadwal
   clinicId: string;
   clinicName: string;
+  initialComplaint?: string | null; // keluhan awal yang diisi pasien saat daftar antrian
   paymentMethod: InsuranceType;
   bpjsNumber: string | null;
   bpjsSimulationStatus: BpjsSimulationStatus;

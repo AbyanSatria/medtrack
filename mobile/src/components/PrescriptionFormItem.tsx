@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   FREQUENCY_TIME_PRESETS,
@@ -13,6 +7,7 @@ import {
   type MealInstruction,
   type PrescriptionItem,
 } from "@/types/meditrack";
+import { createResponsiveStyles } from "@/utils/responsive";
 
 export function PrescriptionFormItem({
   index,
@@ -162,7 +157,7 @@ export function PrescriptionFormItem({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createResponsiveStyles({
   card: {
     backgroundColor: "#f8fafc",
     borderRadius: 14,
